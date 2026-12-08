@@ -76,7 +76,14 @@ export default function MyAppointmentsPage() {
     }
   };
 
-  if (loading) return <p className="status-msg">Loading your appointments…</p>;
+  if (loading) {
+    return (
+      <div className="status-msg" role="status">
+        <span className="spinner" aria-hidden="true" />
+        <span>Loading your appointments…</span>
+      </div>
+    );
+  }
 
   const filteredAppointments = appointments.filter(
     (a) =>
@@ -84,10 +91,44 @@ export default function MyAppointmentsPage() {
       (visitTypeFilter === "All" || a.visitType === visitTypeFilter)
   );
 
+  const upcomingCount = appointments.filter((a) =>
+    ["booked", "checked-in", "in-consultation"].includes(a.status)
+  ).length;
+  const completedCount = appointments.filter((a) => a.status === "completed").length;
+  const cancelledCount = appointments.filter((a) => a.status === "cancelled").length;
+
   return (
     <section>
       <div className="page-header">
-        <h1>My appointments</h1>
+        <div>
+          <span className="eyebrow">Patient Dashboard</span>
+          <h1>My appointments</h1>
+        </div>
+        <Link to="/book" className="btn">
+          + Book visit
+        </Link>
+      </div>
+
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="kpi-label">Total visits</div>
+          <div className="kpi-value">{appointments.length}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">Active / Upcoming</div>
+          <div className="kpi-value">{upcomingCount}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">Completed</div>
+          <div className="kpi-value">{completedCount}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">Cancelled</div>
+          <div className="kpi-value">{cancelledCount}</div>
+        </div>
+      </div>
+
+      <div className="toolbar">
         <div className="filters">
           <label>
             Status
@@ -118,16 +159,29 @@ export default function MyAppointmentsPage() {
             </select>
           </label>
         </div>
+
+        <span className="results-count">
+          Showing {filteredAppointments.length} of {appointments.length}
+        </span>
       </div>
 
       {error && <p className="error">{error}</p>}
 
       {!error && appointments.length === 0 ? (
-        <p className="muted">
-          No appointments yet. <Link to="/book">Book your first visit</Link>.
-        </p>
+        <div className="empty-state">
+          <h2>No appointments yet</h2>
+          <p className="muted">
+            Schedule your first in-person or video consultation with a specialist.
+          </p>
+          <div style={{ marginTop: "1rem" }}>
+            <Link to="/book" className="btn">Book your first visit</Link>
+          </div>
+        </div>
       ) : !error && filteredAppointments.length === 0 ? (
-        <p className="muted">No appointments match the selected filters.</p>
+        <div className="empty-state">
+          <h2>No matching appointments</h2>
+          <p className="muted">Try clearing or changing your status or visit-type filters.</p>
+        </div>
       ) : (
         <div className="grid">
           {filteredAppointments.map((a) => (

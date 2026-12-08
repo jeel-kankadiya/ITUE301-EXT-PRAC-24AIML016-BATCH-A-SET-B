@@ -30,23 +30,38 @@ export default function LoginPage() {
 
   return (
     <section className="panel narrow">
+      <span className="eyebrow">Clinic Portal</span>
       <h1>Sign in to MediSlot</h1>
       <p className="muted">Book visits and follow them from the waiting room to the follow-up.</p>
       <form onSubmit={handleSubmit} className="form">
         <label>
           Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </label>
         <label>
           Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input
+            type="password"
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
         </label>
         {error && <p className="error">{error}</p>}
         <button className="btn" disabled={loading}>
           {loading ? "Signing in…" : "Sign in"}
         </button>
       </form>
-      <p className="hint">Demo mode: any email works. Start the email with “doctor” to sign in as a doctor.</p>
+      <p className="hint">
+        <strong>Demo mode:</strong> any email works. Start the email with “doctor” to sign in as a doctor.
+      </p>
     </section>
   );
 }
