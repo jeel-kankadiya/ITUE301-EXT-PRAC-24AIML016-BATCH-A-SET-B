@@ -1,4 +1,5 @@
 import "dotenv/config";
+import "./listeners/reminderListener.js";
 import { connectDB } from "./config/db.js";
 import { createApp } from "./app.js";
 

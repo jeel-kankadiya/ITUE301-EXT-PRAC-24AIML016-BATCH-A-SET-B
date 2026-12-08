@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Appointment } from "../models/Appointment.js";
 import { Doctor } from "../models/Doctor.js";
 import { calculateFee, NEXT_STATUS } from "../constants.js";
+import { appointmentEvents } from "../events/appointmentEvents.js";
 
 function toUtcMidnight(dateStr) {
   const iso = String(dateStr).slice(0, 10);
@@ -68,6 +69,13 @@ export async function createAppointment(req, res, next) {
     });
 
     await appointment.populate("doctorId", "name specialization");
+
+    appointmentEvents.emit("appointment-booked", {
+      appointmentNo: appointment.appointmentNo,
+      doctorName: doctor.name,
+      date: appointment.date,
+      timeSlot: appointment.timeSlot,
+    });
 
     return res.status(201).json({
       success: true,
