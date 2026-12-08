@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { fetchDoctors, createAppointment } from "../services/api.js";
 import { calculateFee, TIME_SLOTS } from "../utils/fee.js";
 
 export default function BookAppointmentPage() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const navigate = useNavigate();
 
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [bookedAppointment, setBookedAppointment] = useState(null);
 
   // Controlled inputs
   const [doctorId, setDoctorId] = useState("");
@@ -20,11 +21,27 @@ export default function BookAppointmentPage() {
   const [visitType, setVisitType] = useState("in-person");
 
   useEffect(() => {
-    fetchDoctors()
-      .then(setDoctors)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
+    let active = true;
+    fetchDoctors(token)
+      .then((data) => {
+        if (active) setDoctors(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err.status === 401) {
+          logout();
+          navigate("/", { replace: true });
+          return;
+        }
+        setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, logout, navigate]);
 
   // Derived during render: NOT stored in state.
   const selectedDoctor = doctors.find((d) => d._id === doctorId);
@@ -33,11 +50,23 @@ export default function BookAppointmentPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setBookedAppointment(null);
     setSubmitting(true);
     try {
-      await createAppointment(token, { doctorId, date, timeSlot, visitType, fee: payableFee });
-      navigate("/my-appointments");
+      const created = await createAppointment(token, {
+        doctorId,
+        date,
+        timeSlot,
+        visitType,
+        fee: payableFee,
+      });
+      setBookedAppointment(created);
     } catch (err) {
+      if (err.status === 401) {
+        logout();
+        navigate("/", { replace: true });
+        return;
+      }
       setError(err.message);
     } finally {
       setSubmitting(false);
@@ -51,6 +80,19 @@ export default function BookAppointmentPage() {
   return (
     <section className="panel narrow">
       <h1>Book an appointment</h1>
+
+      {bookedAppointment && (
+        <div className="success" role="status">
+          <p>
+            Appointment confirmed! Your appointment number is{" "}
+            <strong>{bookedAppointment.appointmentNo}</strong>.
+          </p>
+          <p>
+            <Link to="/my-appointments">View my appointments</Link>
+          </p>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="form">
         <label>
           Doctor

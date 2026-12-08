@@ -1,8 +1,13 @@
 // All HTTP calls live here. Components never talk to fetch directly.
 // VITE_USE_MOCK=true  -> in-browser mock data (no backend needed)
-// VITE_USE_MOCK=false -> real Express API at /api/v1
+// VITE_USE_MOCK=false -> real Express API using VITE_API_URL (or /api/v1 proxy)
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
-const BASE = "/api/v1";
+const RAW_API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const BASE = RAW_API_URL
+  ? RAW_API_URL.endsWith("/api/v1")
+    ? RAW_API_URL
+    : `${RAW_API_URL}/api/v1`
+  : "/api/v1";
 
 async function request(path, { token, method = "GET", body } = {}) {
   const res = await fetch(`${BASE}${path}`, {
@@ -14,7 +19,11 @@ async function request(path, { token, method = "GET", body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const err = new Error(data.message || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 
@@ -59,12 +68,12 @@ export async function loginRequest(email, password) {
   return request("/auth/login", { method: "POST", body: { email, password } });
 }
 
-export async function fetchDoctors() {
+export async function fetchDoctors(token) {
   if (USE_MOCK) {
     await wait(500);
     return MOCK_DOCTORS;
   }
-  const data = await request("/doctors");
+  const data = await request("/doctors", { token });
   return data.doctors ?? data;
 }
 
@@ -78,6 +87,7 @@ export async function createAppointment(token, payload) {
     if (clash) throw new Error("That slot is already booked for this doctor");
     const doc = MOCK_DOCTORS.find((d) => d._id === payload.doctorId);
     const appt = {
+      _id: `m-${Date.now()}`,
       appointmentNo: `APT-${1000 + mockAppts.length + 1}`,
       doctorId: { _id: doc._id, name: doc.name },
       date: payload.date, timeSlot: payload.timeSlot,
@@ -87,7 +97,8 @@ export async function createAppointment(token, payload) {
     persist();
     return appt;
   }
-  return request("/appointments", { token, method: "POST", body: payload });
+  const data = await request("/appointments", { token, method: "POST", body: payload });
+  return data.appointment ?? data;
 }
 
 export async function fetchMyAppointments(token) {
@@ -99,14 +110,21 @@ export async function fetchMyAppointments(token) {
   return data.appointments ?? data;
 }
 
-export async function cancelAppointment(token, appointmentNo) {
+export async function cancelAppointment(token, id) {
   if (USE_MOCK) {
     await wait(300);
-    mockAppts = mockAppts.map((a) =>
-      a.appointmentNo === appointmentNo ? { ...a, status: "cancelled" } : a
-    );
+    let updated = null;
+    mockAppts = mockAppts.map((a) => {
+      if (a._id === id || a.appointmentNo === id) {
+        updated = { ...a, status: "cancelled" };
+        return updated;
+      }
+      return a;
+    });
     persist();
-    return { ok: true };
+    if (!updated) throw new Error("Appointment not found");
+    return updated;
   }
-  return request(`/appointments/${appointmentNo}/cancel`, { token, method: "PATCH" });
+  const data = await request(`/appointments/${id}/cancel`, { token, method: "PATCH" });
+  return data.appointment ?? data;
 }

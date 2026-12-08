@@ -21,6 +21,23 @@ h1 { font-size: 1.7rem; margin: 0 0 .5rem; }
 .hint { color: var(--muted); font-size: .85rem; margin-top: 1rem; }
 .status-msg { color: var(--muted); padding: 2rem 0; }
 .error { color: var(--danger); font-weight: 500; }
+.success {
+  background: #dcfce7; border: 1px solid #86efac; color: #166534;
+  border-radius: 8px; padding: .85rem 1rem; margin-top: .75rem;
+}
+.success p { margin: 0; }
+.success p + p { margin-top: .35rem; }
+.success a { color: #14532d; font-weight: 600; }
+
+.page-header {
+  display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: flex-end; gap: 1rem; margin-bottom: .5rem;
+}
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; }
+.filters label {
+  display: flex; flex-direction: column; gap: .25rem;
+  font-size: .82rem; font-weight: 600; color: var(--muted);
+}
 
 .navbar {
   display: flex; align-items: center; justify-content: space-between;

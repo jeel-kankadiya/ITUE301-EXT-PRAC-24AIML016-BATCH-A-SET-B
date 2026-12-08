@@ -1,4 +1,4 @@
-// Lazy-loaded (separate chunk). Full patient-status workflow comes in Task 2.
+// Lazy-loaded (separate chunk) via React.lazy + Suspense.
 export default function DoctorPanel() {
   return (
     <section className="panel">

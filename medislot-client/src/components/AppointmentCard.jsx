@@ -10,7 +10,7 @@ const STATUS_COLORS = {
 
 // Presentational only: receives data + onCancel, never calls the API.
 export default function AppointmentCard({
-  appointmentNo, doctorName, date, timeSlot, visitType, status, fee, onCancel,
+  id, appointmentNo, doctorName, date, timeSlot, visitType, status, fee, onCancel,
 }) {
   const colors = STATUS_COLORS[status] ?? STATUS_COLORS.cancelled;
 
@@ -36,7 +36,7 @@ export default function AppointmentCard({
       </dl>
 
       {status === "booked" && (
-        <button className="btn btn-danger" onClick={() => onCancel(appointmentNo)}>
+        <button className="btn btn-danger" onClick={() => onCancel(id ?? appointmentNo)}>
           Cancel
         </button>
       )}
