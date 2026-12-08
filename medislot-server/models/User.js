@@ -19,9 +19,14 @@ const userSchema = new mongoose.Schema(
       required: [true, "Password is required"],
       select: false,
     },
+    phone: {
+      type: String,
+      trim: true,
+      match: [/^\d{10}$/, "Phone must be a 10-digit number"],
+    },
     role: {
       type: String,
-      enum: ["patient", "doctor"],
+      enum: ["patient", "doctor", "admin"],
       default: "patient",
     },
   },

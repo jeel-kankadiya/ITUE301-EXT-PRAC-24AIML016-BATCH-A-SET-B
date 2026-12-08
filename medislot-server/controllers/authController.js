@@ -16,7 +16,7 @@ function signToken(user) {
  */
 export async function register(req, res, next) {
   try {
-    const { name, email, password } = req.body ?? {};
+    const { name, email, password, phone } = req.body ?? {};
     if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
         success: false,
@@ -38,6 +38,7 @@ export async function register(req, res, next) {
       name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
+      ...(phone !== undefined ? { phone } : {}),
       role: "patient",
     });
 

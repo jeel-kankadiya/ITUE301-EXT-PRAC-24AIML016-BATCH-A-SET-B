@@ -2,6 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { connectDB } from "./config/db.js";
+import { Appointment } from "./models/Appointment.js";
 import { Doctor } from "./models/Doctor.js";
 import { User } from "./models/User.js";
 
@@ -32,6 +33,7 @@ async function seed() {
       name: "Dr. Anita Sharma",
       email: doctorEmail,
       password,
+      phone: "9876543210",
       role: "doctor",
     });
   }
@@ -44,9 +46,12 @@ async function seed() {
       name: "Demo Patient",
       email: patientEmail,
       password,
+      phone: "9123456789",
       role: "patient",
     });
   }
+
+  await Appointment.syncIndexes();
 
   console.log("Seed complete: 4 doctors, doctor@medislot.com / Doctor@123, patient@medislot.com / Patient@123");
 }

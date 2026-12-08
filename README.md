@@ -7,7 +7,7 @@ Clinic appointment booking system built for the Advanced Web Development Framewo
 ```text
 ITUE301-EXT-PRAC-24AIML016-BATCH-A-SET-B/
 ├── medislot-client/   # Tasks 1 & 2: React + Vite frontend
-├── medislot-server/   # Task 3: Express + MongoDB REST API
+├── medislot-server/   # Tasks 3 & 4: Express + MongoDB REST API & Mongoose schemas
 └── README.md
 ```
 

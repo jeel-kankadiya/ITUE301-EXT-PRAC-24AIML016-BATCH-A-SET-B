@@ -3,41 +3,46 @@ import { Appointment } from "../models/Appointment.js";
 import { Doctor } from "../models/Doctor.js";
 import { calculateFee, NEXT_STATUS } from "../constants.js";
 
+function toUtcMidnight(dateStr) {
+  const iso = String(dateStr).slice(0, 10);
+  return new Date(`${iso}T00:00:00.000Z`);
+}
+
 async function generateAppointmentNo() {
-  const count = await Appointment.countDocuments();
-  let seq = 1001 + count;
-  while (await Appointment.exists({ appointmentNo: `APT-${seq}` })) {
-    seq += 1;
+  for (let i = 0; i < 5; i += 1) {
+    const rand = Math.floor(100 + Math.random() * 900);
+    const candidate = `MS${Date.now()}${rand}`;
+    if (!(await Appointment.exists({ appointmentNo: candidate }))) {
+      return candidate;
+    }
   }
-  return `APT-${seq}`;
+  return `MS${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 /**
  * POST /api/v1/appointments
- * Patient-only: books an appointment after validateAppointment passes.
+ * Patient-only: validates doctor availability, slot uniqueness, computes fee on server,
+ * generates unique MS... appointmentNo, and returns 201.
  */
 export async function createAppointment(req, res, next) {
   try {
     const { doctorId, date, timeSlot, visitType } = req.body;
+    const effectiveVisitType = visitType ?? "in-person";
+    const appointmentDate = toUtcMidnight(date);
 
     const doctor = await Doctor.findById(doctorId);
-    if (!doctor) {
-      return res.status(404).json({
-        success: false,
-        message: "Doctor not found",
-      });
-    }
-
-    if (!doctor.isAvailable) {
+    if (!doctor || !doctor.isAvailable) {
       return res.status(400).json({
         success: false,
-        message: "Selected doctor is currently unavailable",
+        message: !doctor
+          ? "Doctor does not exist"
+          : "Selected doctor is currently unavailable",
       });
     }
 
     const clash = await Appointment.findOne({
       doctorId,
-      date,
+      date: appointmentDate,
       timeSlot,
       status: { $ne: "cancelled" },
     });
@@ -49,20 +54,20 @@ export async function createAppointment(req, res, next) {
     }
 
     const appointmentNo = await generateAppointmentNo();
-    const fee = calculateFee(doctor.consultationFee, visitType);
+    const fee = calculateFee(doctor.consultationFee, effectiveVisitType);
 
     const appointment = await Appointment.create({
       appointmentNo,
       patientId: req.user.id,
       doctorId,
-      date,
+      date: appointmentDate,
       timeSlot,
-      visitType,
+      visitType: effectiveVisitType,
       fee,
       status: "booked",
     });
 
-    await appointment.populate("doctorId", "name specialization consultationFee");
+    await appointment.populate("doctorId", "name specialization");
 
     return res.status(201).json({
       success: true,
@@ -81,13 +86,13 @@ export async function createAppointment(req, res, next) {
 
 /**
  * GET /api/v1/appointments/my
- * Patient-only: lists appointments belonging to the authenticated patient.
+ * Patient-only: lists appointments for req.user.id sorted by date (newest first).
  */
 export async function getMyAppointments(req, res, next) {
   try {
     const appointments = await Appointment.find({ patientId: req.user.id })
-      .populate("doctorId", "name specialization consultationFee")
-      .sort({ createdAt: -1 });
+      .sort({ date: -1, createdAt: -1 })
+      .populate("doctorId", "name specialization");
 
     return res.status(200).json({
       success: true,
@@ -100,7 +105,7 @@ export async function getMyAppointments(req, res, next) {
 
 /**
  * PATCH /api/v1/appointments/:id/cancel
- * Owner-only: cancels own appointment; returns 403 if not the owner.
+ * Owner-only: allowed only when status is "booked" (else 400); 403 if not owner.
  */
 export async function cancelAppointment(req, res, next) {
   try {
@@ -127,23 +132,16 @@ export async function cancelAppointment(req, res, next) {
       });
     }
 
-    if (appointment.status === "cancelled") {
-      return res.status(400).json({
-        success: false,
-        message: "Appointment is already cancelled",
-      });
-    }
-
     if (appointment.status !== "booked") {
       return res.status(400).json({
         success: false,
-        message: "Only booked appointments can be cancelled",
+        message: `Cannot cancel appointment with status '${appointment.status}'. Only booked appointments can be cancelled`,
       });
     }
 
     appointment.status = "cancelled";
     await appointment.save();
-    await appointment.populate("doctorId", "name specialization consultationFee");
+    await appointment.populate("doctorId", "name specialization");
 
     return res.status(200).json({
       success: true,
@@ -156,7 +154,7 @@ export async function cancelAppointment(req, res, next) {
 
 /**
  * PATCH /api/v1/appointments/:id/status
- * Doctor-only: advances appointment to the next workflow status.
+ * Doctor-only: moves forward only in order booked -> checked-in -> in-consultation -> completed.
  */
 export async function advanceAppointmentStatus(req, res, next) {
   try {
@@ -176,17 +174,25 @@ export async function advanceAppointmentStatus(req, res, next) {
       });
     }
 
-    const nextStatus = NEXT_STATUS[appointment.status];
-    if (!nextStatus) {
+    const expectedNext = NEXT_STATUS[appointment.status];
+    if (!expectedNext) {
       return res.status(400).json({
         success: false,
         message: `Cannot advance appointment from status '${appointment.status}'`,
       });
     }
 
-    appointment.status = nextStatus;
+    const requestedStatus = req.body?.status;
+    if (requestedStatus !== undefined && requestedStatus !== expectedNext) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid status transition from '${appointment.status}' to '${requestedStatus}'. Next allowed status is '${expectedNext}'`,
+      });
+    }
+
+    appointment.status = expectedNext;
     await appointment.save();
-    await appointment.populate("doctorId", "name specialization consultationFee");
+    await appointment.populate("doctorId", "name specialization");
     await appointment.populate("patientId", "name email role");
 
     return res.status(200).json({

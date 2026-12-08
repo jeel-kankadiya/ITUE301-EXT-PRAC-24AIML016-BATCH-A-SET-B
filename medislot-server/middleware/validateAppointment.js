@@ -56,7 +56,7 @@ export function validateAppointment(req, res, next) {
     });
   }
 
-  if (!VISIT_TYPES.includes(visitType)) {
+  if (visitType !== undefined && !VISIT_TYPES.includes(visitType)) {
     return res.status(400).json({
       success: false,
       message: `visitType must be one of: ${VISIT_TYPES.join(", ")}`,
